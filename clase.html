@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simulación NAT | Dashboard</title>
+  <style>
+    /* Base */
+    :root {
+      --bg: #1e1e1e;
+      --panel: #252526;
+      --panel-2: #2d2d30;
+      --text: #cccccc;
+      --muted: #969696;
+      --green: #4ec9b0;
+      --green-2: #3bb39a;
+      --red: #f44747;
+      --cyan: #4fc1ff;
+      --border: #3e3e42;
+      --table-row: #2a2d2e;
+      --yellow: #dcdcaa;
+    }
+
+    * { box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text); margin: 0; }
+
+    /* THEME: Neon Purple */
+    body.theme-neon {
+      --bg: #0d0a1a;
+      --panel: #141029;
+      --panel-2: #100c22;
+      --text: #f3eaff;
+      --muted: #bba9e6;
+      --green: #38ef7d;
+      --green-2: #2fd070;
+      --red: #ff5a9a;
+      --cyan: #b388ff;
+      --border: #2a1e44;
+      --table-row: #130f2a;
+      --yellow: #ffe08a;
+    }
+
+    /* THEME: Claro */
+    body.theme-light {
+      --bg: #f4f7fb;
+      --panel: #ffffff;
+      --panel-2: #ffffff;
+      --text: #1b2638;
+      --muted: #5b6b85;
+      --green: #14a06f;
+      --green-2: #0d7b54;
+      --red: #d64555;
+      --cyan: #1f7ae0;
+      --border: #d9e2ef;
+      --table-row: #f0f5ff;
+      --yellow: #b08900;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 20px; background: var(--panel); border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: bold; }
+    .brand .badge { width: 10px; height: 10px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+    .brand span { letter-spacing: .5px; }
+
+    /* Controls */
+    .controls { display: flex; gap: 10px; align-items: center; }
+    .btn { padding: 10px 16px; border: 1px solid var(--border); background: #2d2d30; color: var(--text); cursor: pointer; border-radius: 8px; }
+    .btn:hover { filter: brightness(1.08); }
+    .btn.success { background: #1e3a2e; border-color: #2d5a3e; color: var(--green); box-shadow: inset 0 0 0 1px #2d5a3e; }
+    .btn.danger { background: #3a1e1e; border-color: #5a2d2d; color: var(--red); box-shadow: inset 0 0 0 1px #5a2d2d; }
+    .btn.primary { background: #1e2a3a; border-color: #2d3a4a; color: var(--cyan); }
+    .select { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: #2d2d30; color: var(--text); }
+
+    /* Layout */
+    .container { padding: 18px; }
+    .grid {
+      display: grid; gap: 16px;
+      grid-template-columns: .8fr 1.4fr;
+    }
+    @media (max-width: 1000px) {
+      .grid { grid-template-columns: 1fr; }
+      .col-topo, .col-log { grid-column: auto !important; }
+    }
+
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .col-topo { grid-column: 2; }
+    .col-log { grid-column: 1; }
+    .card h3 { margin: 0 0 10px 0; font-size: 16px; color: var(--muted); font-weight: 600; }
+
+    /* Fake network area */
+    .network { height: 220px; background: var(--panel-2); border: 1px dashed var(--border); border-radius: 10px; position: relative; overflow: hidden; }
+    .network .node { position: absolute; padding: 6px 10px; background: #1e1e1e; border: 1px solid #3e3e42; color: var(--text); border-radius: 8px; font-size: 12px; }
+    .network .node.router { background: #252526; border-color: #4fc1ff; box-shadow: 0 0 0 2px rgba(79,193,255,.1); }
+    .network .link { position: absolute; height: 2px; background: linear-gradient(90deg, transparent, var(--cyan), transparent); opacity: .6; animation: dash 2s linear infinite; }
+    @keyframes dash { 0% { transform: translateX(-40%);} 100% { transform: translateX(40%);} }
+
+    /* Progress */
+    .progress { display: grid; gap: 10px; }
+    .bar { background: #1e1e1e; border: 1px solid var(--border); height: 12px; border-radius: 999px; overflow: hidden; }
+    .bar .fill { height: 100%; width: 0; transition: width .5s ease; }
+    .bar.success .fill { background: linear-gradient(90deg, #0b6b3a, var(--green)); }
+    .bar.fail .fill { background: linear-gradient(90deg, #6b0b1f, var(--red)); }
+    .kpis { display: flex; gap: 16px; color: var(--muted); font-size: 12px; }
+
+    /* Log */
+    .log { height: 220px; overflow: auto; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-family: Consolas, monospace; font-size: 12px; }
+    .log .ok { color: var(--green); }
+    .log .err { color: var(--red); }
+    .log .time { color: var(--yellow); }
+
+    /* Table */
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    thead th { text-align: left; background: #1e1e1e; color: var(--muted); font-size: 12px; padding: 10px; border-bottom: 1px solid var(--border); position: sticky; top: 0; }
+    tbody td { padding: 10px; border-bottom: 1px solid var(--border); font-size: 13px; }
+    tbody tr:nth-child(odd) td { background: var(--table-row); }
+    tbody tr:nth-child(even) td { background: #1e1e1e; }
+    .mono { font-family: Consolas, monospace; color: #c8e1ff; }
+    .pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); background: #2d2d30; color: var(--muted); }
+  </style>
+  <script>
+    let natEnabled = true;
+    const BRAND_KEY = 'nat_brand_name';
+    const THEME_KEY = 'nat_theme';
+
+    function toggleNat(enabled) {
+      natEnabled = enabled;
+      document.getElementById('statusNat').textContent = enabled ? 'NAT Activo' : 'NAT Desactivado';
+      document.getElementById('statusNat').style.color = enabled ? 'var(--green)' : 'var(--red)';
+      simularNAT();
+    }
+
+    function setBrand(name) {
+      const brandEl = document.getElementById('brandName');
+      brandEl.textContent = name;
+      document.title = `${name} | Simulación NAT`;
+      try { localStorage.setItem(BRAND_KEY, name); } catch (e) {}
+    }
+
+    function promptBrand() {
+      const current = document.getElementById('brandName').textContent.trim();
+      const val = prompt('Nuevo nombre del dashboard:', current);
+      if (val && val.trim()) setBrand(val.trim());
+    }
+
+    function applyTheme(theme) {
+      document.body.classList.remove('theme-neon', 'theme-light');
+      if (theme === 'neon') document.body.classList.add('theme-neon');
+      if (theme === 'light') document.body.classList.add('theme-light');
+      try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+      // re-render fills to respect new palette
+      simularNAT();
+    }
+
+    function randomIP(base) {
+      const last = Math.floor(Math.random() * 200) + 10;
+      return base + last;
+    }
+
+    function nowTime() {
+      const d = new Date();
+      return d.toLocaleTimeString('es-ES', { hour12: false });
+    }
+
+    function writeLog(html) {
+      const el = document.getElementById('log');
+      el.insertAdjacentHTML('afterbegin', `<div>${html}</div>`);
+    }
+
+    function percent(num, den) { return den === 0 ? 0 : Math.round((num / den) * 100); }
+
+    function simularNAT() {
+      const dispositivosPosibles = [
+        { nombre: 'PC Escritorio', solicitud: 'Abrir Google' },
+        { nombre: 'Smartphone', solicitud: 'Entrar a WhatsApp Web' },
+        { nombre: 'Impresora WiFi', solicitud: 'Enviar reporte al servidor' },
+        { nombre: 'Laptop', solicitud: 'Conectar a Teams' },
+        { nombre: 'Tablet', solicitud: 'Revisar correo' },
+        { nombre: 'Smart TV', solicitud: 'Ver Netflix' }
+      ];
+
+      let cantidad = Math.floor(Math.random() * 4) + 3; // 3..6
+      let seleccionados = dispositivosPosibles.sort(() => 0.5 - Math.random()).slice(0, cantidad);
+
+      seleccionados = seleccionados.map((disp, i) => ({
+        ...disp,
+        ip: `10.107.236.${100 + i}`,
+      }));
+
+      const ipPublica = randomIP('181.50.23.');
+      let puertoInicial = 40000;
+
+      const tbody = document.querySelector('#tabla tbody');
+      tbody.innerHTML = '';
+
+      let ok = 0, fail = 0;
+
+      seleccionados.forEach((disp, i) => {
+        const puerto = puertoInicial + (i + 1);
+        const okConn = natEnabled;
+        if (okConn) ok++; else fail++;
+
+        const respuesta = okConn
+          ? `Respuesta recibida de Internet para ${disp.solicitud} → reenviada a ${disp.nombre}`
+          : `Sin NAT: no es posible alcanzar Internet`;
+
+        const fila = `
+          <tr>
+            <td>${disp.nombre}</td>
+            <td class="mono">${disp.ip}<br><span class="pill">Clase A • Privada</span></td>
+            <td>${disp.solicitud}</td>
+            <td class="mono">${okConn ? ipPublica : '—' }<br>${okConn ? '<span class=\"pill\">Clase C • Pública</span>' : ''}</td>
+            <td class="mono">${okConn ? puerto : '—'}</td>
+            <td>${respuesta}</td>
+          </tr>
+        `;
+        tbody.insertAdjacentHTML('beforeend', fila);
+
+        const logLine = okConn
+          ? `<span class="time">[${nowTime()}]</span> ${disp.nombre} → ${disp.solicitud} | <span class="ok">NAT ${ipPublica}:${puerto}</span>`
+          : `<span class="time">[${nowTime()}]</span> ${disp.nombre} → ${disp.solicitud} | <span class="err">FALLÓ (sin NAT)</span>`;
+        writeLog(logLine);
+      });
+
+      // progress
+      const total = ok + fail;
+      document.getElementById('okFill').style.width = percent(ok, total) + '%';
+      document.getElementById('failFill').style.width = percent(fail, total) + '%';
+      document.getElementById('kpiOk').textContent = `${ok} exitosas`;
+      document.getElementById('kpiFail').textContent = `${fail} fallidas`;
+    }
+
+    // On load
+    window.addEventListener('DOMContentLoaded', () => {
+      // restore brand and theme
+      const savedBrand = (localStorage.getItem(BRAND_KEY) || 'NAT Lab').trim();
+      setBrand(savedBrand);
+      const savedTheme = localStorage.getItem(THEME_KEY) || 'dark';
+      const themeSelect = document.getElementById('theme');
+      if (themeSelect) themeSelect.value = savedTheme;
+      applyTheme(savedTheme);
+      simularNAT();
+    });
+  </script>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand"><div class="badge"></div><span id="brandName">NAT Lab</span><span style="color:var(--muted); font-weight:normal">· Red Operativa</span></div>
+    <div class="controls">
+      <button class="btn success" onclick="toggleNat(true)">Con NAT</button>
+      <button class="btn danger" onclick="toggleNat(false)">Sin NAT</button>
+      <button class="btn primary" onclick="simularNAT()">Simular</button>
+      <select id="theme" class="select" onchange="applyTheme(this.value)">
+        <option value="dark">Visual Studio</option>
+        <option value="neon">Neón Morado</option>
+        <option value="light">Claro</option>
+      </select>
+      <button class="btn" title="Renombrar" onclick="promptBrand()">Renombrar</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="grid">
+      <div class="card col-topo">
+        <h3>Topología y Estado — <span id="statusNat" style="color: var(--green)">NAT Activo</span></h3>
+        <div class="network" id="network">
+          <!-- Representación simple para el efecto visual -->
+          <div class="node" style="left:10px; top:30px;">PC Escritorio</div>
+          <div class="node" style="left:10px; top:160px;">Impresora WiFi</div>
+          <div class="node router" style="left:45%; top:85px;">Router NAT</div>
+          <div class="node" style="right:10px; top:85px;">Internet</div>
+          <div class="link" style="left:120px; top:60px; width:40%;"></div>
+          <div class="link" style="left:120px; top:180px; width:40%;"></div>
+          <div class="link" style="left:65%; top:95px; width:25%;"></div>
+        </div>
+        <div class="progress" style="margin-top:12px;">
+          <div>Conexiones Exitosas</div>
+          <div class="bar success"><div class="fill" id="okFill"></div></div>
+          <div style="margin-top:8px;">Conexiones Fallidas</div>
+          <div class="bar fail"><div class="fill" id="failFill"></div></div>
+          <div class="kpis"><span id="kpiOk">0 exitosas</span> · <span id="kpiFail">0 fallidas</span></div>
+        </div>
+      </div>
+
+      <div class="card col-log">
+        <h3>Log de Conexiones <span style="float:right; color: var(--muted); font-weight: normal;">Últimos eventos</span></h3>
+        <div id="log" class="log"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px;">
+      <div style="display:flex; justify-content: space-between; align-items:center;">
+        <h3>Tabla de Traducción NAT <span class="pill">Monitoreo</span></h3>
+      </div>
+      <table id="tabla">
+        <thead>
+          <tr>
+            <th>Dispositivo</th>
+            <th>IP Privada</th>
+            <th>Solicitud (Privada → Pública)</th>
+            <th>IP Pública Asignada</th>
+            <th>Puerto NAT</th>
+            <th>Respuesta (Pública → Privada)</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</body>
+</html>
